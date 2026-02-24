@@ -1,9 +1,7 @@
 import { useEffect, useRef, useState } from "react";
 import Webcam from "react-webcam";
-import { Hands, HAND_CONNECTIONS } from "@mediapipe/hands";
-import { Pose, POSE_CONNECTIONS } from "@mediapipe/pose";
-import { drawConnectors, drawLandmarks } from "@mediapipe/drawing_utils";
 import { useNavigate } from "react-router-dom";
+import { useMediapipe } from "./MediaPipe";
 
 
 function Exercise1() {
@@ -11,122 +9,9 @@ function Exercise1() {
 
   const webcamRef = useRef(null);
   const canvasRef = useRef(null);
-
   const [isWebcamOn, setIsWebcamOn] = useState(false);
+  useMediapipe(isWebcamOn, webcamRef, canvasRef);
 
-  useEffect(() => {
-  if (!isWebcamOn) return;
-
-  let animationFrameId;
-
-  const pose = new Pose({
-    locateFile: (file) =>
-      `https://cdn.jsdelivr.net/npm/@mediapipe/pose/${file}`,
-  });
-
-  const hands = new Hands({
-    locateFile: (file) =>
-      `https://cdn.jsdelivr.net/npm/@mediapipe/hands/${file}`,
-  });
-
-  pose.setOptions({
-    modelComplexity: 1,
-    smoothLandmarks: true,
-    minDetectionConfidence: 0.7,
-    minTrackingConfidence: 0.7,
-  });
-
-  hands.setOptions({
-    maxNumHands: 2,
-    modelComplexity: 1,
-    minDetectionConfidence: 0.7,
-    minTrackingConfidence: 0.7,
-  });
-
-  const drawResults = (poseResults, handResults) => {
-    const canvas = canvasRef.current;
-    if (!canvas) return;
-
-    const ctx = canvas.getContext("2d");
-    if (!ctx) return;
-
-    const video = webcamRef.current.video;
-    const width = video.videoWidth;
-    const height = video.videoHeight;
-
-    canvas.width = width;
-    canvas.height = height;
-
-    ctx.save();
-    ctx.clearRect(0, 0, width, height);
-
-    // mirror
-    ctx.scale(-1, 1);
-    ctx.translate(-width, 0);
-
-    // ===== VẼ POSE =====
-    if (poseResults?.poseLandmarks) {
-      drawConnectors(ctx, poseResults.poseLandmarks, POSE_CONNECTIONS, {
-        color: "#00FF00",
-        lineWidth: 4,
-      });
-
-      drawLandmarks(ctx, poseResults.poseLandmarks, {
-        color: "#FF0000",
-        lineWidth: 2,
-      });
-    }
-
-    // ===== VẼ HANDS (chi tiết hơn) =====
-    if (handResults?.multiHandLandmarks) {
-      handResults.multiHandLandmarks.forEach((landmarks) => {
-        drawConnectors(ctx, landmarks, HAND_CONNECTIONS, {
-          color: "#00FFFF",
-          lineWidth: 4,
-        });
-
-        drawLandmarks(ctx, landmarks, {
-          color: "#FF00FF",
-          lineWidth: 2,
-        });
-      });
-    }
-
-    ctx.restore();
-  };
-
-  let latestPose = null;
-  let latestHands = null;
-
-  pose.onResults((results) => {
-    latestPose = results;
-  });
-
-  hands.onResults((results) => {
-    latestHands = results;
-  });
-
-  const detect = async () => {
-    if (
-      webcamRef.current &&
-      webcamRef.current.video &&
-      webcamRef.current.video.readyState === 4
-    ) {
-      const video = webcamRef.current.video;
-
-      await pose.send({ image: video });
-      await hands.send({ image: video });
-
-      drawResults(latestPose, latestHands);
-    }
-
-    animationFrameId = requestAnimationFrame(detect);
-  };
-
-  detect();
-
-  return () => cancelAnimationFrame(animationFrameId);
-}, [isWebcamOn]);
 
   return (
     <div className="min-h-screen flex flex-col items-center justify-start px-6 pt-[120px] pb-16 text-white">
@@ -134,7 +19,7 @@ function Exercise1() {
       {/* Title */}
       <div className="text-center max-w-4xl">
         <h1 className="text-4xl md:text-5xl font-extrabold tracking-wide drop-shadow-lg">
-          🟦 Bài tập 1 – Chuyền bóng thấp tay
+          🟦 Bài tập 2 – Chuyền bóng thấp tay
         </h1>
 
         <h2 className="mt-6 text-lg md:text-xl text-slate-200 leading-relaxed">
