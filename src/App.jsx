@@ -1,20 +1,19 @@
-import { Routes, Route } from "react-router-dom";
 import Navbar from "./components/Navbar";
-import Home from "./pages/Home";
-import Exercise1 from "./pages/Exercise1";
-import Exercise2 from "./pages/Exercise2";
+import UI from "./pages/UI";
+import { useState } from "react";
 
 function App() {
+  // 🔥 THÊM DÒNG NÀY
+  const [exercise, setExercise] = useState(null);
+
   return (
     <>
-      <Navbar />
+      {/* 🔥 TRUYỀN setExercise */}
+      <Navbar setExercise={setExercise} isWebcamOn={false} />
 
-      <div style={{ ...mainStyle, paddingTop: "10px" }}>
-        <Routes>
-          <Route path="/" element={<Home />} />
-          <Route path="/exercise1" element={<Exercise1 />} />
-          <Route path="/exercise2" element={<Exercise2 />} />
-        </Routes>
+      <div style={mainStyle}>
+        {/* 🔥 TRUYỀN exercise xuống UI */}
+        <UI exercise={exercise} />
       </div>
     </>
   );

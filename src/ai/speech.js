@@ -1,14 +1,23 @@
+let selectedVoice = null;
+let queue = [];
+let isSpeaking = false;
 let lastMessage = "";
 let lastTime = 0;
-let selectedVoice = null;
 
-// Đợi load danh sách voice
+// ===== LOAD VOICE =====
+export function stopSpeech() {
+  window.speechSynthesis.cancel();
+
+  // RESET TOÀN BỘ TRẠNG THÁI
+  queue = [];
+  isSpeaking = false;
+  lastMessage = "";
+  lastTime = 0;
+}
 function loadVoices() {
   const voices = window.speechSynthesis.getVoices();
-
   if (!voices.length) return;
 
-  // Ưu tiên giọng nữ tiếng Việt (thường là HoaiMy hoặc Google Vietnamese)
   selectedVoice =
     voices.find(
       (v) =>
@@ -21,19 +30,13 @@ function loadVoices() {
     voices[0];
 }
 
-// Chrome load voice chậm → cần event này
 window.speechSynthesis.onvoiceschanged = loadVoices;
 
-export function speak(text) {
-  if (!text) return;
+// ===== HÀM NÓI CHÍNH =====
+function processQueue() {
+  if (isSpeaking || queue.length === 0) return;
 
-  const now = Date.now();
-
-  // tránh nói spam
-  if (text === lastMessage && now - lastTime < 3000) return;
-
-  lastMessage = text;
-  lastTime = now;
+  const text = queue.shift();
 
   const utterance = new SpeechSynthesisUtterance(text);
 
@@ -41,12 +44,50 @@ export function speak(text) {
   if (selectedVoice) utterance.voice = selectedVoice;
 
   utterance.lang = "vi-VN";
+  utterance.rate = 0.95;
+  utterance.pitch = 1.15;
+  utterance.volume = 1;
 
-  // 🎛 Điều chỉnh giọng
-  utterance.rate = 0.95;   // tốc độ vừa phải (1 là mặc định)
-  utterance.pitch = 1.2;   // hơi cao → nữ tính hơn
-  utterance.volume = 1;    // âm lượng tối đa
+  utterance.onstart = () => {
+    isSpeaking = true;
+  };
 
-  window.speechSynthesis.cancel();
+  utterance.onend = () => {
+    isSpeaking = false;
+    setTimeout(processQueue, 300); // nghỉ 1 chút rồi nói tiếp
+  };
+  utterance.onerror = () => {
+  isSpeaking = false;
+  setTimeout(processQueue, 300);
+};
+
   window.speechSynthesis.speak(utterance);
+}
+
+// ===== EXPORT FUNCTION =====
+export function speak(text, priority = false) {
+  if (!text) return;
+
+  const now = Date.now();
+
+  // Không lặp lại câu giống nhau trong 4 giây
+  if (text === lastMessage && now - lastTime < 4000) return;
+
+  lastMessage = text;
+  lastTime = now;
+
+  if (priority) {
+    // Ưu tiên cao → xóa queue và nói ngay
+    queue = [text];
+    window.speechSynthesis.cancel();
+    isSpeaking = false;
+  } else {
+    // Nếu queue quá dài → bỏ câu cũ
+    if (queue.length > 3) {
+      queue.shift();
+    }
+    queue.push(text);
+  }
+
+  processQueue();
 }

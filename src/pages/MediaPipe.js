@@ -2,18 +2,46 @@ import { useEffect } from "react";
 import { Hands, HAND_CONNECTIONS } from "@mediapipe/hands";
 import { Pose, POSE_CONNECTIONS } from "@mediapipe/pose";
 import { drawConnectors, drawLandmarks } from "@mediapipe/drawing_utils";
-import { analyzePose } from "../ai/poseAnalyzer";
-import { speak } from "../ai/speech";
+import { analyzePose, resetAnalyzer } from "../ai/poseAnalyzer";
+import { analyzeBump } from "../ai/poseAnalyzer"; // ✅ thêm
+import { getBumpStats, resetDiem, getBumpStage } from "../ai/poseAnalyzer"; // ✅ thêm
+import { speak, stopSpeech } from "../ai/speech";
+// Cao Tay
+import { resetHighDiem, getHighStats, getHighStage, analyzeHigh } from "../ai/PoseCaoTay";
 
 export const useMediapipe = (
   isWebcamOn,
   webcamRef,
-  canvasRef
+  canvasRef, 
+  exercise
 ) => {
   useEffect(() => {
     if (!isWebcamOn) return;
+    const logicMap = {
+  LOW: {
+    analyze: analyzeBump,
+    getStats: getBumpStats,
+    getStage: getBumpStage,
+    reset: resetDiem
+  },
+  HIGH: {
+    analyze: analyzeHigh,
+    getStats: getHighStats,
+    getStage: getHighStage,
+    reset: resetHighDiem
+  }
+};
 
     let animationFrameId;
+    let startTime = null;
+    let hasSpoken = false;
+    let isReady = false;
+    let lastMessage = ""; // ✅ chống spam speak
+    let prevStats = {
+  total: 0,
+  correct: 0
+};
+    
 
     const pose = new Pose({
       locateFile: (file) =>
@@ -99,10 +127,94 @@ export const useMediapipe = (
 
         await pose.send({ image: video });
         await hands.send({ image: video });
+
         if (latestPose?.poseLandmarks) {
-  const feedback = analyzePose(latestPose.poseLandmarks);
-  speak(feedback);
+
+          // =========================
+          // CHÀO BAN ĐẦU
+          // =========================
+          if (!hasSpoken) {
+            speak("Xin chào! Hãy chuẩn bị tư thế.");
+            hasSpoken = true;
+            startTime = Date.now();
+          }
+
+          // =========================
+          // DELAY 3s
+          // =========================
+          if (!isReady && startTime) {
+            if (Date.now() - startTime > 3000) {
+              isReady = true;
+            }
+          }
+
+          // =========================
+          // BẮT ĐẦU PHÂN TÍCH
+          // =========================
+          if (isReady) {
+
+            const poseFeedback = analyzePose(latestPose.poseLandmarks);
+
+            // 👉 chỉ nói khi khác message trước & không phải OK_POSE
+            if (
+              poseFeedback &&
+              poseFeedback !== "OK_POSE" &&
+              poseFeedback !== lastMessage
+            ) {
+              speak(poseFeedback);
+              lastMessage = poseFeedback;
+            }
+
+            // 👉 CHỈ khi pose OK mới phân tích tay
+            if (poseFeedback === "OK_POSE") {
+
+              if (!exercise) {
+  drawResults(latestPose, latestHands);
+  return;
 }
+
+useEffect(() => {
+  if (logicMap[exercise]) {
+    logicMap[exercise].reset();
+  }
+}, [exercise]);
+const config = logicMap[exercise];
+
+let actionResult = null;
+
+if (config) {
+
+  actionResult = config.analyze(latestPose.poseLandmarks);
+
+  // 🔥 STAGE
+  const stage = config.getStage();
+  if (window.updateStage) {
+    window.updateStage(stage);
+  }
+
+  // 🔥 STATS
+  const stats = config.getStats();
+  if (
+    stats.total !== prevStats.total ||
+    stats.correct !== prevStats.correct
+  ) {
+    if (window.updateStats) {
+      window.updateStats(stats);
+    }
+
+    prevStats = stats;
+  }
+
+}
+
+              if (actionResult && actionResult !== lastMessage) {
+                speak(actionResult);
+                lastMessage = actionResult;
+              }
+
+            }
+          }
+        }
 
         drawResults(latestPose, latestHands);
       }
@@ -116,6 +228,11 @@ export const useMediapipe = (
       cancelAnimationFrame(animationFrameId);
       pose.close();
       hands.close();
+      stopSpeech();
+      resetAnalyzer();
+    if (logicMap[exercise]) {
+  logicMap[exercise].reset();
+}
     };
-  }, [isWebcamOn]);
+  }, [isWebcamOn, exercise]);
 };
