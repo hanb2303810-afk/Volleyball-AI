@@ -2,8 +2,8 @@
 // CAO TAY STATE
 // ==============================
 
-let highStage = "PREPARE";
-let prevWristYHigh = null;
+let highStage = "PREPARE"; // Trang thái hiện tại
+let prevWristYHigh = null;// vị trí tay trước đó để so sánh chuyển động lên xuống
 let totalHigh = 0;
 let correctHigh = 0;
 
@@ -49,24 +49,36 @@ export function analyzeHigh(poseLandmarks) {
   const elbowY = (leftElbow.y + rightElbow.y) / 2;
   const shoulderY = (leftShoulder.y + rightShoulder.y) / 2;
 
+  const wristX = (leftWrist.x + rightWrist.x) / 2; // dùng để check hướng
   const wristDistance = Math.abs(leftWrist.x - rightWrist.x);
 
+
+
   // ==============================
-  // ĐIỀU KIỆN CHUNG (CHECK NGƯỢC)
+  // ĐIỀU KIỆN CHUNG
   // ==============================
 
-  const handsAboveFace = wristY < shoulderY - 0.1;
+  const handsAboveFace = wristY < shoulderY - 0.08; // nới nhẹ cho thực tế
   const elbowsBent = elbowY > wristY;
-  const elbowsOpen = Math.abs(leftElbow.x - rightElbow.x) > 0.15;
+  const elbowsOpen = Math.abs(leftElbow.x - rightElbow.x) > 0.5;
+
   const armsStraightUp =
     leftWrist.y < leftElbow.y &&
     rightWrist.y < rightElbow.y;
 
-  // ❗ CHECK NGƯỢC (quan trọng)
+  // ==============================
+  // CHECK NGƯỢC
+  // ==============================
+
   if (!handsAboveFace) {
     resetHigh();
-    return "Đưa tay lên trước trán";
+    return "Đưa tay lên trước trán theo hướng dẫn";
   }
+
+  if (wristDistance > 0.45) {
+  return "Hai bàn tay cần đưa lại gần nhau";
+   resetHigh();
+}
 
   if (!elbowsBent) {
     resetHigh();
@@ -78,18 +90,17 @@ export function analyzeHigh(poseLandmarks) {
   }
 
   // ==============================
-  // STAGE 1 - CHUẨN BỊ
+  // STAGE 1 - PREPARE
   // ==============================
 
   if (highStage === "PREPARE") {
 
     highStage = "SET_HAND";
-
     return "Tư thế tay chuẩn, giữ ổn định";
   }
 
   // ==============================
-  // STAGE 2 - GIỮ TƯ THẾ
+  // STAGE 2 - SET_HAND
   // ==============================
 
   if (highStage === "SET_HAND") {
@@ -99,43 +110,72 @@ export function analyzeHigh(poseLandmarks) {
       return "Tư thế chưa đúng, làm lại từ đầu";
     }
 
+    prevWristYHigh = wristY;
     highStage = "PUSH";
-    prevWristYHigh = wristY;
 
-    return "Chuẩn bị đẩy bóng lên";
+    return "Thực hiện đẩy bóng lên";
   }
 
   // ==============================
-  // STAGE 3 - ĐẨY BÓNG
+  // STAGE 3 - PUSH
   // ==============================
+// ==============================
+// STAGE 3 - PUSH
+// ==============================
 
-  if (highStage === "PUSH") {
+if (highStage === "PUSH") {
 
-    if (prevWristYHigh === null) {
-      prevWristYHigh = wristY;
-      return null;
-    }
-
-    const moveUp = prevWristYHigh - wristY;
-
-    // 👉 Tay đi lên
-    if (moveUp > 0.04) {
-
-      totalHigh++;
-
-      if (armsStraightUp && elbowsOpen) {
-        correctHigh++;
-        resetHigh();
-
-        return "Rất tốt! Chuyền bóng chuẩn!";
-      } else {
-        resetHigh();
-        return "Chưa đúng kỹ thuật, hãy duỗi thẳng tay khi đẩy bóng";
-      }
-    }
-
+  if (prevWristYHigh === null) {
     prevWristYHigh = wristY;
+    return null;
   }
+
+  const moveUp = prevWristYHigh - wristY; // chuyển động lên
+
+  // 🔥 THÊM: kiểm tra lệch ngang theo trục Y (vai-khuỷu-cổ tay)
+  const leftStraightLine =
+    Math.abs(leftShoulder.x - leftElbow.x) < 0.2 &&
+    Math.abs(leftElbow.x - leftWrist.x) < 0.2;
+
+  const rightStraightLine =
+    Math.abs(rightShoulder.x - rightElbow.x) < 0.2 &&
+    Math.abs(rightElbow.x - rightWrist.x) < 0.2;
+
+  const isVerticalArm = leftStraightLine && rightStraightLine;
+
+  // 👉 CHỈ tính khi đẩy đủ mạnh (tránh nhúc nhích)
+  if (moveUp > 0.1) {
+
+    totalHigh++; // luôn tính 1 lần thực hiện
+
+    // ==========================
+    // ❌ SAI HƯỚNG (lệch ngang)
+    // ==========================
+    if (!isVerticalArm) {
+      resetHigh();
+      return "Đẩy bóng bằng 2 tay thẳng lên trên";
+    }
+      
+
+    // ==========================
+    // ❌ CHƯA DUỖI TAY
+    // ==========================
+    if (!armsStraightUp) {
+      resetHigh();
+      return "Chưa duỗi thẳng tay khi đẩy bóng";
+    }
+
+    // ==========================
+    // ✅ ĐÚNG KỸ THUẬT
+    // ==========================
+    correctHigh++;
+    resetHigh();
+    return "Rất tốt! Chuyền bóng chuẩn!";
+  }
+
+  // cập nhật lại vị trí để so frame tiếp theo
+  prevWristYHigh = wristY;
+}
 
   return null;
 }

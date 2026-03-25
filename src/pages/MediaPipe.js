@@ -15,9 +15,8 @@ export const useMediapipe = (
   canvasRef, 
   exercise
 ) => {
-  useEffect(() => {
-    if (!isWebcamOn) return;
-    const logicMap = {
+
+  const logicMap = {
   LOW: {
     analyze: analyzeBump,
     getStats: getBumpStats,
@@ -32,6 +31,15 @@ export const useMediapipe = (
   }
 };
 
+useEffect(() => {
+  if (logicMap[exercise]) {
+     logicMap[exercise].reset();
+  }
+}, [exercise]);
+
+  useEffect(() => {
+    if (!isWebcamOn) return;
+    
     let animationFrameId;
     let startTime = null;
     let hasSpoken = false;
@@ -167,18 +175,18 @@ export const useMediapipe = (
 
             // 👉 CHỈ khi pose OK mới phân tích tay
             if (poseFeedback === "OK_POSE") {
-
+              const config = logicMap[exercise];
+ // 👉 THÊM 3 DÒNG Ở ĐÂY
+  console.log("exercise:", exercise);
+  console.log("config:", config);
+  console.log("stage:", config?.getStage?.());
               if (!exercise) {
   drawResults(latestPose, latestHands);
   return;
 }
 
-useEffect(() => {
-  if (logicMap[exercise]) {
-    logicMap[exercise].reset();
-  }
-}, [exercise]);
-const config = logicMap[exercise];
+
+
 
 let actionResult = null;
 
@@ -230,9 +238,7 @@ if (config) {
       hands.close();
       stopSpeech();
       resetAnalyzer();
-    if (logicMap[exercise]) {
-  logicMap[exercise].reset();
-}
+   
     };
   }, [isWebcamOn, exercise]);
 };

@@ -19,7 +19,7 @@ function UI({ exercise }) {
   const webcamRef = useRef(null);
   const canvasRef = useRef(null);
  
-const [stage, setStage] = useState("PREPARE");
+const [stage, setStage] = useState("STAGE_1"); // STAGE_1, PREPARE, HIT
 const getCurrentImage = () => {
 
   // 🟢 chưa bật webcam → ảnh tổng quan
@@ -29,24 +29,72 @@ const getCurrentImage = () => {
       : caotayOverview;
   }
 
-  // 🔴 đã bật webcam → theo stage
+  // 🔴 LOW (đệm bóng)
+  if (exercise === "LOW") {
+    switch (stage) {
+      case "STAGE_1":
+        return prepare;
+
+      case "PREPARE":
+        return straightImg;
+
+      case "HIT":
+        return hitImg;
+
+      default:
+        return prepare;
+    }
+  }
+
+  // 🔴 HIGH (cao tay)
+  if (exercise === "HIGH") {
+    switch (stage) {
+      case "STAGE_1":
+        return prepare;     // tay trước trán
+
+      case "STAGE_2":
+        return prepareImg;       // tạo hình tay
+
+      case "PUSH":
+        return wristImg;     // tay đã tạo hình, chuẩn bị đẩy bóng
+
+      default:
+        return prepare;
+    }
+  }
+
+  return null;
+};
+
+const getStageStyle = () => {
   switch (stage) {
+    case "STAGE_1":
     case "PREPARE":
-      return prepareImg;
+      return {
+        border: "3px solid #00ffcc",
+        boxShadow: "0 0 15px #00ffcc"
+      };
 
-    case "WRIST_CLOSE":
-      return wristImg;
-
-    case "STRAIGHT_ARM":
-      return straightImg;
+    case "SET_HAND":
+      return {
+        border: "3px solid #ffd700",
+        boxShadow: "0 0 15px #ffd700"
+      };
 
     case "HIT":
-      return hitImg;
+    case "PUSH":
+      return {
+        border: "3px solid #ff4d4d",
+        boxShadow: "0 0 15px #ff4d4d"
+      };
 
     default:
-      return prepareImg;
+      return {
+        border: "3px solid #444"
+      };
   }
 };
+
 useEffect(() => {
   window.updateStage = (newStage) => {
     setStage(newStage);
@@ -228,8 +276,12 @@ const formatTime = (t) => {
   style={{
     width: "100%",
     height: "100%",
-    objectFit: "contain"
+    objectFit: "contain",
+    borderRadius: "12px",
+    transition: "all 0.3s ease",
+    ...getStageStyle()   // 🔥 thêm dòng này
   }}
+  
 />
   </div>
 </div>

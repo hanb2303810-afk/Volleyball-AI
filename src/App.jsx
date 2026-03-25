@@ -4,7 +4,7 @@ import { useState } from "react";
 
 function App() {
   // 🔥 THÊM DÒNG NÀY
-  const [exercise, setExercise] = useState(null);
+  const [exercise, setExercise] = useState("LOW");
 
   return (
     <>
