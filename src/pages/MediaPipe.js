@@ -13,7 +13,8 @@ export const useMediapipe = (
   isWebcamOn,
   webcamRef,
   canvasRef, 
-  exercise
+  exercise,
+  resetTrigger
 ) => {
 
   const logicMap = {
@@ -31,11 +32,11 @@ export const useMediapipe = (
   }
 };
 
-useEffect(() => {
-  if (logicMap[exercise]) {
-     logicMap[exercise].reset();
+  useEffect(() => {
+    if (logicMap[exercise]) {
+       logicMap[exercise].reset();
   }
-}, [exercise]);
+}, [exercise, resetTrigger]);
 
   useEffect(() => {
     if (!isWebcamOn) return;

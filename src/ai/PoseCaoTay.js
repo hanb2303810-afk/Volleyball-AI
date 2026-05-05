@@ -153,7 +153,7 @@ if (highStage === "PUSH") {
     // ==========================
     if (!isVerticalArm) {
       resetHigh();
-      return "Đẩy bóng bằng 2 tay thẳng lên trên";
+      return "Động tác sai, Đẩy bóng bằng 2 tay thẳng lên trên";
     }
       
 
@@ -162,7 +162,7 @@ if (highStage === "PUSH") {
     // ==========================
     if (!armsStraightUp) {
       resetHigh();
-      return "Chưa duỗi thẳng tay khi đẩy bóng";
+      return " Động tác sai, Chưa duỗi thẳng tay khi đẩy bóng";
     }
 
     // ==========================
@@ -170,7 +170,7 @@ if (highStage === "PUSH") {
     // ==========================
     correctHigh++;
     resetHigh();
-    return "Rất tốt! Chuyền bóng chuẩn!";
+    return "Rất tốt! Chuyền bóng chuẩn, thực hiện thêm 1 lần nữa nhé!";
   }
 
   // cập nhật lại vị trí để so frame tiếp theo

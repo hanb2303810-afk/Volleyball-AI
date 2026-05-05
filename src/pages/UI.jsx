@@ -50,7 +50,7 @@ const getCurrentImage = () => {
   if (exercise === "HIGH") {
     switch (stage) {
       case "STAGE_1":
-        return prepare;     // tay trước trán
+        return prepareImg;     // tay trước trán
 
       case "STAGE_2":
         return prepareImg;       // tạo hình tay

@@ -86,7 +86,7 @@ export function analyzePose(poseLandmarks) {
     return "Hãy đứng xa camera hơn một chút";
   }
 
-  if (shoulderWidth < 0.25) {
+  if (shoulderWidth < 0.15) {
     return "Hãy đứng gần camera hơn một chút";
   }
 
@@ -114,11 +114,13 @@ function resetBump() {
   bumpStage = "PREPARE";
   prevWristY = null;
 }
+
 export function resetDiem() {
   totalAttempts = 0;
   correctAttempts = 0;
 }
-export function getBumpStats() { ///////////////////////////// blabla
+
+export function getBumpStats() {
   return {
     total: totalAttempts,
     correct: correctAttempts,
@@ -130,7 +132,7 @@ export function getBumpStats() { ///////////////////////////// blabla
 }
 
 // ==============================
-// ANALYZE BUMP
+// ANALYZE BUMP (OPTIMIZED)
 // ==============================
 
 export function analyzeBump(poseLandmarks) {
@@ -142,20 +144,20 @@ export function analyzeBump(poseLandmarks) {
   const leftWrist = poseLandmarks[15];
   const rightWrist = poseLandmarks[16];
 
-  if (!leftWrist || !rightWrist || !leftElbow || !rightElbow) {
+  if (!leftWrist || !rightWrist || !leftElbow || !rightElbow || !leftShoulder || !rightShoulder) {
     resetBump();
     return "Không nhận diện tay";
   }
 
   // ==============================
-  // FIX CHỒNG CỔ TAY
+  // KHOẢNG CÁCH CỔ TAY (CHẶT HƠN)
   // ==============================
 
   let wristDistance = Math.abs(leftWrist.x - rightWrist.x);
   if (wristDistance < 0.02) wristDistance = 0;
 
   // ==============================
-  // TAY ĐƯA RA TRƯỚC (CẢI TIẾN NHẸ)
+  // TAY ĐƯA RA TRƯỚC (ỔN ĐỊNH HƠN)
   // ==============================
 
   const leftArmForward =
@@ -169,18 +171,40 @@ export function analyzeBump(poseLandmarks) {
   const handsInFront = leftArmForward && rightArmForward;
 
   // ==============================
-  // DUỖI THẲNG TAY (FIX CHUẨN HƠN)
+  // TÍNH GÓC KHUỶU (KHÔNG TẠO HÀM)
   // ==============================
 
+  const calcAngle = (a, b, c) => {
+    const abx = a.x - b.x;
+    const aby = a.y - b.y;
+    const cbx = c.x - b.x;
+    const cby = c.y - b.y;
+
+    const dot = abx * cbx + aby * cby;
+    const magAB = Math.sqrt(abx * abx + aby * aby);
+    const magCB = Math.sqrt(cbx * cbx + cby * cby);
+
+    if (magAB === 0 || magCB === 0) return 0;
+
+    let angle = Math.acos(dot / (magAB * magCB));
+    return angle * (180 / Math.PI);
+  };
+
+  const leftAngle = calcAngle(leftShoulder, leftElbow, leftWrist);
+  const rightAngle = calcAngle(rightShoulder, rightElbow, rightWrist);
+
   const armStraight =
-    Math.abs(leftElbow.x - leftWrist.x) < 0.1 &&
-    Math.abs(rightElbow.x - rightWrist.x) < 0.1;
+    leftAngle > 155 && rightAngle > 155; // chuẩn hơn nhiều
+
+  // ==============================
+  // VỊ TRÍ TAY
+  // ==============================
 
   const currentWristY = (leftWrist.y + rightWrist.y) / 2;
   const shoulderY = (leftShoulder.y + rightShoulder.y) / 2;
 
   // ==============================
-  // STAGE 1
+  // STAGE 1: PREPARE
   // ==============================
 
   if (bumpStage === "PREPARE") {
@@ -194,7 +218,7 @@ export function analyzeBump(poseLandmarks) {
   }
 
   // ==============================
-  // STAGE 2
+  // STAGE 2: WRIST_CLOSE
   // ==============================
 
   if (bumpStage === "WRIST_CLOSE") {
@@ -204,7 +228,7 @@ export function analyzeBump(poseLandmarks) {
       return "Tay chưa đúng tư thế, làm lại";
     }
 
-    if (wristDistance > 0.12) {
+    if (wristDistance > 0.1) { // chặt hơn 0.12
       return "Hãy khép hai cổ tay lại gần nhau";
     }
 
@@ -213,23 +237,23 @@ export function analyzeBump(poseLandmarks) {
   }
 
   // ==============================
-  // STAGE 3
+  // STAGE 3: STRAIGHT_ARM
   // ==============================
 
   if (bumpStage === "STRAIGHT_ARM") {
 
     if (!armStraight) {
-      return "Giữ tay thẳng và cố định";
+      return "Giữ tay thẳng và khóa khuỷu tay";
     }
 
     bumpStage = "HIT";
     prevWristY = currentWristY;
 
-    return "Tay đã thẳng, chuẩn bị đệm bóng";
+    return "Tay đã thẳng, thực hiện đệm bóng";
   }
 
   // ==============================
-  // STAGE 4
+  // STAGE 4: HIT
   // ==============================
 
   if (bumpStage === "HIT") {
@@ -241,27 +265,36 @@ export function analyzeBump(poseLandmarks) {
 
     const movementUp = prevWristY - currentWristY;
 
-    if (movementUp > 0.05 && currentWristY < shoulderY) {
+    // lọc nhiễu nhỏ
+    if (movementUp > 0.05) { // giảm từ 0.07 cho nhạy hơn
 
-      totalAttempts++;
+  totalAttempts++;
 
-      if (armStraight && wristDistance <= 0.12 && handsInFront) {
-        correctAttempts++;
-        resetBump();
+  // kiểm tra từng tay có cùng đi lên không
+  const leftMove = prevWristY - leftWrist.y;
+  const rightMove = prevWristY - rightWrist.y;
 
-        return `Rất tốt! Đệm bóng chuẩn, Tiếp tục nào!`;
-      } else {
-        resetBump();
-        return `Chưa đúng kỹ thuật , Làm lại nhé`;
-      }
-    }
+  const bothHandsMoveUp = leftMove > 0.03 && rightMove > 0.03;
+
+  if (
+    wristDistance <= 0.1 &&
+    bothHandsMoveUp
+  ) {
+    correctAttempts++;
+    resetBump();
+    return `Rất tốt! Đệm bóng chuẩn, Tiếp tục nào!`;
+  } else {
+    resetBump();
+    return `Chưa đúng kỹ thuật, Làm lại nhé`;
+  }
+}
 
     prevWristY = currentWristY;
   }
 
   return null;
-  
 }
-export function getBumpStage() { ////////////////////////////////////////////////
+
+export function getBumpStage() {
   return bumpStage;
 }
